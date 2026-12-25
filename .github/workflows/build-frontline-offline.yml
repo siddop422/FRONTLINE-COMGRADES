@@ -32,7 +32,7 @@ jobs:
           PY
       - name: Install dependencies
         working-directory: game
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --legacy-peer-deps
       - name: Run gameplay rules tests
         working-directory: game
         run: node --import tsx --test src/game/rules.test.ts
