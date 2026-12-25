@@ -1,0 +1,6 @@
+{
+  "name": "Operation Iron Front — 3D WWII Tactical Action",
+  "description": "A playable 3D World War II tactical action game featuring articulated infantry, commandeerable M4 Sherman and Panzer IV tanks, destructible armor, multi-weapon combat, and procedural Web Audio sound.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
