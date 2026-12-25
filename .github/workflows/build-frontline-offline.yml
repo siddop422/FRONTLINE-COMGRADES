@@ -27,9 +27,7 @@ jobs:
           import re
           p = Path('index.html')
           s = p.read_text(encoding='utf-8')
-          s = re.sub(r'\s*<link[^>]+href=["\\']https://fonts\\.googleapis\\.com/[^>]*>', '', s, flags=re.I)
-          s = re.sub(r'\s*<link[^>]+href=["\\']https://fonts\\.gstatic\\.com/[^>]*>', '', s, flags=re.I)
-          s = re.sub(r'\s*<link[^>]+rel=["\\']preconnect["\\'][^>]+https://fonts\\.(?:googleapis|gstatic)\\.com[^>]*>', '', s, flags=re.I)
+          s = re.sub(r"""(?is)\s*<link\b[^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>""", '', s)
           p.write_text(s, encoding='utf-8')
           PY
       - name: Install dependencies
@@ -55,7 +53,6 @@ jobs:
           s = page.read_text(encoding='utf-8')
           asset_dir = dist / 'assets'
 
-          # Replace any non-code build assets with data URIs, so no local folder is needed.
           for f in sorted(asset_dir.rglob('*')):
               if not f.is_file() or f.suffix.lower() in ('.js', '.css'):
                   continue
@@ -65,31 +62,29 @@ jobs:
               s = s.replace(rel, uri).replace(rel.lstrip('/'), uri)
 
           def inline_script(m):
-              attrs, src = m.group(1), html.unescape(m.group(2))
+              src = html.unescape(m.group(2))
               p = (dist / src.lstrip('/')) if src.startswith('/') else (dist / src)
               if not p.is_file():
                   raise SystemExit('Missing JS bundle: ' + str(p))
-              code = p.read_text(encoding='utf-8')
-              code = re.sub(r'</script', r'<\\/script', code, flags=re.I)
-              return '<script type="module">\\n' + code + '\\n</script>'
+              code = p.read_text(encoding='utf-8').replace('</script', '<\\/')
+              return '<script type="module">\n' + code + '\n</script>'
 
           def inline_style(m):
-              attrs, href = m.group(1), html.unescape(m.group(2))
+              href = html.unescape(m.group(2))
               p = (dist / href.lstrip('/')) if href.startswith('/') else (dist / href)
               if not p.is_file():
                   raise SystemExit('Missing CSS bundle: ' + str(p))
-              return '<style>\\n' + p.read_text(encoding='utf-8') + '\\n</style>'
+              return '<style>\n' + p.read_text(encoding='utf-8') + '\n</style>'
 
-          s, njs = re.subn(r'<script\\b([^>]*?)src=["\\']([^"\\']+\\.js)["\\'][^>]*>\\s*</script>', inline_script, s, flags=re.I)
-          s, ncss = re.subn(r'<link\\b([^>]*?)href=["\\']([^"\\']+\\.css)["\\'][^>]*>', inline_style, s, flags=re.I)
-          # Module-preload tags are unnecessary after bundling and must not point to files.
-          s = re.sub(r'<link\\b[^>]*rel=["\\']modulepreload["\\'][^>]*>', '', s, flags=re.I)
+          s, njs = re.subn(r"""<script\b([^>]*?)src=["']([^"']+\.js)["'][^>]*>\s*</script>""", inline_script, s, flags=re.I)
+          s, ncss = re.subn(r"""<link\b([^>]*?)href=["']([^"']+\.css)["'][^>]*>""", inline_style, s, flags=re.I)
+          s = re.sub(r"""<link\b[^>]*rel=["']modulepreload["'][^>]*>""", '', s, flags=re.I)
 
           if njs < 1:
               raise SystemExit('No JavaScript bundle was inlined.')
-          if re.search(r'(?:src|href)=["\\']https?://', s, flags=re.I):
+          if re.search(r"""(?:src|href)=["']https?://""", s, flags=re.I):
               raise SystemExit('The final HTML still contains a remote script/style/image link.')
-          if re.search(r'(?:src|href)=["\\']/?assets/', s, flags=re.I):
+          if re.search(r"""(?:src|href)=["']/?assets/""", s, flags=re.I):
               raise SystemExit('The final HTML still references a separate assets folder.')
           out = Path('dist/frontline-offline.html')
           out.write_text(s, encoding='utf-8')
